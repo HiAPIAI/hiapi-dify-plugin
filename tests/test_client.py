@@ -433,3 +433,15 @@ def test_exhausted_5xx_also_warns_about_a_possible_task():
     message = str(info.value)
     assert "HTTP 504" in message
     assert "Do not resubmit blindly" in message
+
+
+def test_base_url_must_be_https():
+    from utils.client import HiAPIError, validate_base_url
+
+    assert validate_base_url("https://api.hiapi.sh") == "https://api.hiapi.sh"
+    assert validate_base_url("http://localhost:8000") == "http://localhost:8000"
+    for bad in ("http://api.hiapi.sh", "ftp://api.hiapi.sh", "api.hiapi.sh", ""):
+        with pytest.raises(HiAPIError, match="https"):
+            validate_base_url(bad)
+    with pytest.raises(HiAPIError, match="https"):
+        HiAPIClient("k", base_url="http://api.hiapi.sh")

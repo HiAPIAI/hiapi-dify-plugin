@@ -121,6 +121,27 @@ def _client_os() -> str:
     return "win32" if system == "windows" else (system or "unknown")
 
 
+ALLOWED_DEBUG_BASE_URLS = ("http://localhost", "http://127.0.0.1", "http://[::1]")
+
+
+def validate_base_url(url: str) -> str:
+    """Refuse anything that would send the API key over plain text.
+
+    The credential is a free text field, so a typo (``http://…``) must not leak
+    the key. ``http://localhost`` / ``http://127.0.0.1`` stay allowed for local
+    testing against a HiAPI-compatible stub.
+    """
+    parsed = requests.utils.urlparse(url)
+    if parsed.scheme == "https" and parsed.hostname:
+        return url
+    if parsed.scheme == "http" and parsed.hostname in ("localhost", "127.0.0.1", "::1"):
+        return url
+    raise HiAPIError(
+        f"The API base URL must be https (got '{url}'). Use"
+        " https://api.hiapi.sh unless HiAPI support gave you another endpoint."
+    )
+
+
 def env_float(name: str, default: float) -> float:
     """Read a positive float from the environment, ignoring junk values."""
     raw = (os.environ.get(name) or "").strip()
@@ -146,9 +167,9 @@ class HiAPIClient:
         if not api_key:
             raise AuthError("HiAPI API key is required.")
         self.api_key = api_key
-        self.base_url = (
-            base_url or os.environ.get("HIAPI_BASE_URL") or DEFAULT_BASE_URL
-        ).rstrip("/")
+        self.base_url = validate_base_url(
+            (base_url or os.environ.get("HIAPI_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
+        )
         self.session = session or requests.Session()
         # The API key is *not* a session default header: requests merges session
         # headers into every request, so a session default would also travel to
