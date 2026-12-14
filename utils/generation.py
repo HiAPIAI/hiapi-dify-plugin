@@ -124,12 +124,23 @@ MIME_BY_EXTENSION = {
 }
 
 EXTENSION_BY_MIME = {
+    "image/png": ".png",
     "image/jpeg": ".jpg",
     "image/webp": ".webp",
+    "image/gif": ".gif",
+    "video/mp4": ".mp4",
     "video/quicktime": ".mov",
+    "video/webm": ".webm",
     "audio/mpeg": ".mp3",
+    "audio/wav": ".wav",
+    "audio/x-wav": ".wav",
+    "audio/ogg": ".ogg",
+    "audio/opus": ".opus",
     "audio/mp4": ".m4a",
+    "audio/flac": ".flac",
+    "audio/aac": ".aac",
 }
+DEFAULT_EXTENSION_BY_KIND = {"image": ".png", "video": ".mp4", "audio": ".mp3"}
 
 
 # --------------------------------------------------------------------- parsing
@@ -438,13 +449,16 @@ def _extension_from_url(url: str) -> str:
     return ext.lower()
 
 
-def _filename(url: str, mime: str, category: str) -> str:
+def output_filename(url: str, mime: str, kind: str) -> str:
+    """A filename with an extension Dify can preview (kind comes from the API)."""
     import uuid as _uuid
 
-    ext = _extension_from_url(url) or EXTENSION_BY_MIME.get(mime, "")
-    if not ext:
-        ext = {"image": ".png", "video": ".mp4", "audio": ".mp3"}.get(category, "")
-    return f"hiapi-{category}-{_uuid.uuid4().hex[:8]}{ext}"
+    ext = (
+        _extension_from_url(url)
+        or EXTENSION_BY_MIME.get((mime or "").split(";")[0].strip().lower(), "")
+        or DEFAULT_EXTENSION_BY_KIND.get(kind, "")
+    )
+    return f"hiapi-{kind or 'file'}-{_uuid.uuid4().hex[:8]}{ext}"
 
 
 def _summary(
@@ -479,7 +493,7 @@ def emit_outputs(
             url, timeout=None if remaining is None else max(MIN_DOWNLOAD_SECONDS, remaining)
         )
         if outcome.ok:
-            filename = _filename(url, outcome.mime_type, category)
+            filename = output_filename(url, outcome.mime_type, kind)
             files.append(
                 {
                     "url": url,

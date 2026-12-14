@@ -431,3 +431,18 @@ def seedance_default(spec, name):
         if item["name"] == name:
             return item["default"]
     raise AssertionError(name)
+
+
+def test_output_filenames_always_carry_a_usable_extension():
+    cases = [
+        ("https://temp.hiapi.sh/x/abc-0", "image/png", "image", ".png"),
+        ("https://temp.hiapi.sh/x/abc-0", "video/mp4", "video", ".mp4"),
+        ("https://temp.hiapi.sh/x/abc-0", "audio/wav", "audio", ".wav"),
+        ("https://temp.hiapi.sh/x/abc-0.wav", "application/octet-stream", "audio", ".wav"),
+        ("https://temp.hiapi.sh/x/abc-0", "", "audio", ".mp3"),
+        ("https://temp.hiapi.sh/x/abc-0", "", "file", ""),
+    ]
+    for url, mime, kind, expected in cases:
+        name = generation.output_filename(url, mime, kind)
+        assert name.endswith(expected), (url, mime, kind, name)
+        assert name.startswith(f"hiapi-{kind}-")
