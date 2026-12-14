@@ -446,3 +446,21 @@ def test_output_filenames_always_carry_a_usable_extension():
         name = generation.output_filename(url, mime, kind)
         assert name.endswith(expected), (url, mime, kind, name)
         assert name.startswith(f"hiapi-{kind}-")
+
+
+def test_get_task_without_wait_explains_a_failed_task(catalog, transport):
+    transport(
+        FakeResponse(
+            200,
+            task_body(
+                "fail",
+                task_id="tk-70",
+                error={"code": "BAD_INPUT", "message": "image too small"},
+            ),
+        )
+    )
+    tool = FakeTool()
+    list(generation.run_task_lookup(tool, {"task_id": "tk-70"}))
+    text = tool.messages[0][1]
+    assert "tk-70" in text and "image too small" in text and "BAD_INPUT" in text
+    assert tool.messages[-1][1]["status_detail"] == "failed"

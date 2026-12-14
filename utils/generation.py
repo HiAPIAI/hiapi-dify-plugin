@@ -688,11 +688,17 @@ def run_task_lookup(
         return
 
     outputs = client.output_items(data)
-    yield tool.create_text_message(
-        f"HiAPI task {task_id}" + (f" ({model_id})" if model_id else "") +
-        f" is '{data.get('status')}'." +
-        ("\n" + "\n".join(f"- {item.get('url')}" for item in outputs) if outputs else "")
+    summary = (
+        f"HiAPI task {task_id}"
+        + (f" ({model_id})" if model_id else "")
+        + f" is '{data.get('status')}'."
     )
+    if status in ("fail", "failed", "error", "cancelled", "canceled"):
+        # Same wording as wait=true, so a failed task explains itself here too.
+        summary = client.failure_message(data, task_id)
+    elif outputs:
+        summary += "\n" + "\n".join(f"- {item.get('url')}" for item in outputs)
+    yield tool.create_text_message(summary)
     yield tool.create_json_message(
         {
             "task_id": task_id,
