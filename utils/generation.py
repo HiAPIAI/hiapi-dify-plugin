@@ -181,7 +181,7 @@ def parse_json_object(raw: Any, field: str = "extra_params") -> dict[str, Any]:
     if not isinstance(parsed, dict):
         raise ValueError(
             f"{field} must be a JSON object such as "
-            '{"resolution": "1K"} (got {type(parsed).__name__}).'
+            f'{{"resolution": "1K"}} (got {type(parsed).__name__}).'
         )
     return parsed
 

@@ -445,3 +445,8 @@ def test_base_url_must_be_https():
             validate_base_url(bad)
     with pytest.raises(HiAPIError, match="https"):
         HiAPIClient("k", base_url="http://api.hiapi.sh")
+
+
+def test_bad_extra_params_explains_the_problem():
+    with pytest.raises(ValueError, match=r"\(got list\)"):
+        parse_json_object("[1, 2]")
