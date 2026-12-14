@@ -197,3 +197,9 @@ docs/
 tests/
 .scratch/
 *.difypkg
+
+# Not needed at runtime: keep the marketplace package minimal
+.env.example
+.difyignore
+.github/
+docs/
