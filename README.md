@@ -11,7 +11,7 @@ task API — this plugin is the thin Dify client for it.
 - Model list and per-model parameters come from the public HiAPI catalog
   (`https://hiapi.ai/docs/models.json`), so new models work without updating the plugin.
 
-![A HiAPI image generated inside a Dify workflow](docs/screenshots/tool-run.jpg)
+![A HiAPI image generated inside a Dify workflow](https://raw.githubusercontent.com/HiAPIAI/hiapi-dify-plugin/main/docs/screenshots/tool-run.jpg)
 
 ## Tools
 
@@ -52,9 +52,9 @@ python -m main
 | HiAPI API Key | yes | – | Stored by Dify as provider credentials, sent only to `api.hiapi.sh` over HTTPS |
 | API base URL | no | `https://api.hiapi.sh` | Only change it if HiAPI support asks you to |
 
-![The HiAPI tools installed in Dify](docs/screenshots/plugin-installed.jpg)
+![The HiAPI tools installed in Dify](https://raw.githubusercontent.com/HiAPIAI/hiapi-dify-plugin/main/docs/screenshots/plugin-installed.jpg)
 
-![Configuring a HiAPI tool node in a workflow](docs/screenshots/tool-config.jpg)
+![Configuring a HiAPI tool node in a workflow](https://raw.githubusercontent.com/HiAPIAI/hiapi-dify-plugin/main/docs/screenshots/tool-config.jpg)
 
 ## Quick start
 

@@ -16,9 +16,9 @@ icon: icon.svg
 icon_dark: icon-dark.svg
 resource:
   memory: 268435456
-  permission:
-    tool:
-      enabled: true
+  # The plugin only exposes tools and never calls back into the workspace, so no
+  # extra permission is requested (same shape as other published tool plugins).
+  permission: {}
 network:
   domains:
     - api.hiapi.sh
