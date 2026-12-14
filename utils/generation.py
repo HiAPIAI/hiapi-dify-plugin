@@ -443,7 +443,7 @@ def run_task_lookup(
         )
 
     wait = bool(params.get("wait"))
-    timeout = resolve_timeout("task", params, default=600)
+    timeout = resolve_timeout("task", params)
     started = time.monotonic()
 
     try:

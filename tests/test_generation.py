@@ -188,3 +188,32 @@ def test_wait_budget_stays_below_difys_plugin_timeout(monkeypatch):
     monkeypatch.setenv("HIAPI_MAX_WAIT_SECONDS", "1500")
     assert generation.resolve_timeout("video", {"timeout_seconds": 1800}) == 1500
     assert generation.resolve_timeout("image", {"timeout_seconds": 120}) == 120
+
+
+def test_get_task_honours_its_own_timeout_env(monkeypatch):
+    """HIAPI_TASK_TIMEOUT_SECONDS must reach get_task, not be shadowed by a default."""
+    monkeypatch.delenv("HIAPI_MAX_WAIT_SECONDS", raising=False)
+    monkeypatch.setenv("HIAPI_TASK_TIMEOUT_SECONDS", "120")
+
+    seen = {}
+
+    class StubClient:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def wait(self, task_id, timeout):
+            seen["timeout"] = timeout
+            return {"taskId": task_id, "status": "handling", "model": "m"}
+
+        def get_task(self, task_id):
+            return {"taskId": task_id, "status": "handling", "model": "m"}
+
+        @staticmethod
+        def output_items(data):
+            return []
+
+    monkeypatch.setattr(generation, "HiAPIClient", StubClient)
+    tool = FakeTool()
+    list(generation.run_task_lookup(tool, {"task_id": "tk-1", "wait": True}))
+    assert seen["timeout"] == 120
+    assert generation.resolve_timeout("task", {}) == 120

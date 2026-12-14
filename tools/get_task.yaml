@@ -40,9 +40,9 @@ parameters:
       en_US: "Max wait (seconds)"
       zh_Hans: "最长等待（秒）"
     human_description:
-      en_US: "How long to keep polling when 'Wait for the result' is on. Default 600."
-      zh_Hans: "「等待结果」开启时最多轮询多久，默认 600 秒。"
-    llm_description: "Optional waiting budget in seconds when wait=true. Default 600."
+      en_US: "How long to keep polling when 'Wait for the result' is on (default 540 s, hard maximum 540 s because Dify aborts a plugin call after 600 s)."
+      zh_Hans: "「等待结果」开启时最多轮询多久（默认 540 秒，上限也是 540 秒，因为 Dify 单次插件调用 600 秒就会中断）。"
+    llm_description: "Optional waiting budget in seconds when wait=true. Default and maximum 540 (Dify aborts a plugin call after 600 s). When it runs out the task id is returned instead of an error - call get_task again with it later, do not resubmit."
     form: llm
 extra:
   python:
