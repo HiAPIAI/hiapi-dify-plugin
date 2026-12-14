@@ -46,10 +46,6 @@ parameters:
         label:
           en_US: "Seed Audio 1.0 · TTS"
           zh_Hans: "Seed Audio 1.0 · 语音合成"
-      - value: "gemini-3.8-flash-tts"
-        label:
-          en_US: "Gemini 3.8 Flash TTS"
-          zh_Hans: "Gemini 3.8 Flash 语音合成"
       - value: "elevenlabs/sound-effects-v3"
         label:
           en_US: "ElevenLabs Sound Effects v3"
@@ -83,7 +79,7 @@ parameters:
     human_description:
       en_US: "Overrides Model. Any online task model id from https://hiapi.ai/models."
       zh_Hans: "覆盖「模型」选择。可填 https://hiapi.ai/models 上任意在线任务模型 id。"
-    llm_description: "Optional. An exact HiAPI model id that overrides the model dropdown, e.g. 'flux-3.1/text-to-image'. Use it when the model is not in the dropdown."
+    llm_description: "Optional. An exact HiAPI model id that overrides the model dropdown, e.g. 'seed-audio-1.0'. Use it when the model is not in the dropdown."
     form: llm
   - name: extra_params
     type: string
@@ -92,9 +88,9 @@ parameters:
       en_US: "Extra parameters (JSON)"
       zh_Hans: "额外参数（JSON）"
     human_description:
-      en_US: "Model specific parameters as a JSON object, e.g. {\"resolution\": \"1K\", \"aspect_ratio\": \"16:9\"}. See the model page on hiapi.ai for the accepted fields."
-      zh_Hans: "模型专属参数，JSON 对象，例如 {\"resolution\": \"1K\", \"aspect_ratio\": \"16:9\"}。字段见 hiapi.ai 模型文档。"
-    llm_description: "Optional JSON object merged into the model input, e.g. {\"resolution\":\"1K\",\"aspect_ratio\":\"16:9\",\"duration\":5}. Keys override the ones the tool sets. Use it for any model specific option."
+      en_US: "Model specific parameters as a JSON object, e.g. {\"voice\": \"Emily_v3.1\", \"output_format\": \"mp3\"}. See the model page on hiapi.ai for the accepted fields."
+      zh_Hans: "模型专属参数，JSON 对象，例如 {\"voice\": \"Emily_v3.1\", \"output_format\": \"mp3\"}（Emily_v3.1，mp3）。字段见 hiapi.ai 模型文档。"
+    llm_description: "Optional JSON object merged into the model input, e.g. {\"voice\": \"Emily_v3.1\", \"output_format\": \"mp3\"}. Keys override the ones the tool sets. Use it for any model specific option such as resolution, size, duration or voice."
     form: llm
   - name: wait
     type: boolean

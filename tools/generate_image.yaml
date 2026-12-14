@@ -116,8 +116,8 @@ parameters:
       zh_Hans: "额外参数（JSON）"
     human_description:
       en_US: "Model specific parameters as a JSON object, e.g. {\"resolution\": \"1K\", \"aspect_ratio\": \"16:9\"}. See the model page on hiapi.ai for the accepted fields."
-      zh_Hans: "模型专属参数，JSON 对象，例如 {\"resolution\": \"1K\", \"aspect_ratio\": \"16:9\"}。字段见 hiapi.ai 模型文档。"
-    llm_description: "Optional JSON object merged into the model input, e.g. {\"resolution\":\"1K\",\"aspect_ratio\":\"16:9\",\"duration\":5}. Keys override the ones the tool sets. Use it for any model specific option."
+      zh_Hans: "模型专属参数，JSON 对象，例如 {\"resolution\": \"1K\", \"aspect_ratio\": \"16:9\"}（1K，16:9）。字段见 hiapi.ai 模型文档。"
+    llm_description: "Optional JSON object merged into the model input, e.g. {\"resolution\": \"1K\", \"aspect_ratio\": \"16:9\"}. Keys override the ones the tool sets. Use it for any model specific option such as resolution, size, duration or voice."
     form: llm
   - name: wait
     type: boolean

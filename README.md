@@ -101,8 +101,11 @@ Every generation tool takes the same parameters:
 | `timeout_seconds` | Waiting budget. Default and maximum 540 s, because Dify cancels a plugin call after `PLUGIN_DAEMON_TIMEOUT` (600 s) |
 
 The tool maps `image_urls` to the field the selected model expects (`image_urls`,
-`image_input`, `first_frame_url`, `reference_image_urls`, …) using the HiAPI model
-catalog, so the same parameter works across providers. Anything model specific goes in
+`image_input`, `image`, `images`, `first_frame_image`, `start_image_url`,
+`reference_image`, …) using the HiAPI model catalog, so the same parameter works
+across providers. Models that publish a default for a required field (for example
+Seedance's `duration` and `resolution`) get that default filled in automatically,
+and `extra_params` still overrides it. Anything model specific goes in
 `extra_params` — the accepted fields are listed on each model page on
 [hiapi.ai/models](https://hiapi.ai/models) (`/docs/models.json` has the same schema).
 

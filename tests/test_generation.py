@@ -398,3 +398,36 @@ def test_wait_budget_leaves_room_for_submit_and_download(catalog, monkeypatch):
     )
     # 100 s budget - 30 s download reserve - submit time
     assert 69.0 < seen["wait"] <= 70.0
+
+
+def test_required_fields_with_defaults_are_filled():
+    catalog = snapshot_catalog()
+
+    seedance = catalog.lookup("seedance-2.0-mini")
+    inputs = generation.build_inputs("video", {"prompt": "a wave"}, seedance, "a wave")
+    assert inputs["duration"] == seedance_default(seedance, "duration")
+    assert inputs["resolution"] == seedance_default(seedance, "resolution")
+
+    # An explicit extra parameter still wins over the schema default.
+    override = generation.build_inputs(
+        "video",
+        {"prompt": "a wave", "extra_params": '{"resolution": "480p"}'},
+        seedance,
+        "a wave",
+    )
+    assert override["resolution"] == "480p"
+
+    tts = catalog.lookup("qwen-audio-3.0-tts-flash")
+    audio = generation.build_inputs("audio", {"text": "hi"}, tts, "hi")
+    assert audio["voice"] == seedance_default(tts, "voice")
+
+    lite = catalog.lookup("Nano-Banana-2-Lite")
+    image = generation.build_inputs("image", {"prompt": "a cat"}, lite, "a cat")
+    assert image["aspect_ratio"] == seedance_default(lite, "aspect_ratio")
+
+
+def seedance_default(spec, name):
+    for item in spec["input"]:
+        if item["name"] == name:
+            return item["default"]
+    raise AssertionError(name)

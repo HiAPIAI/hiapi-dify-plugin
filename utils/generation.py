@@ -384,6 +384,24 @@ def image_assignments(
     )
 
 
+def apply_schema_defaults(spec: dict[str, Any] | None, inputs: dict[str, Any]) -> None:
+    """Fill required fields that the model itself documents a default for.
+
+    The catalog marks e.g. seedance's ``duration``/``resolution`` as required even
+    though the model publishes a default, so a bare prompt would otherwise be
+    rejected for a missing field.
+    """
+    if not spec:
+        return
+    for item in spec.get("input") or []:
+        name = str(item.get("name") or "")
+        if not name or name in inputs or not item.get("required"):
+            continue
+        default = item.get("default")
+        if default is not None:
+            inputs[name] = default
+
+
 def build_inputs(
     category: str,
     params: dict[str, Any],
@@ -396,6 +414,8 @@ def build_inputs(
     if category in ("image", "video"):
         urls = parse_url_list(params.get("image_urls"))
         inputs.update(image_assignments(spec, urls, category, model_id))
+
+    apply_schema_defaults(spec, inputs)
 
     extra = parse_json_object(params.get("extra_params"))
     inputs.update(extra)
