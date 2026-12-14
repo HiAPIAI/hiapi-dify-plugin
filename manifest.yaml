@@ -43,6 +43,10 @@ privacy: PRIVACY.md
 repo: https://github.com/HiAPIAI/hiapi-dify-plugin
 contact: support@hiapi.ai
 verified: false
+# Allowed tags are a fixed enum in dify-plugin-daemon
+# (pkg/entities/manifest_entities/tags.go). It has no "audio" constant yet - the
+# CLI rejects the package with a plugin_tag validation error - so audio models
+# are labelled "videos" + "productivity" until upstream adds it.
 tags:
   - image
   - videos
