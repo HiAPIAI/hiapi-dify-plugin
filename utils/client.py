@@ -133,15 +133,6 @@ def env_float(name: str, default: float) -> float:
     return value if value > 0 else default
 
 
-def is_hiapi_host(url: str) -> bool:
-    """True for https URLs on hiapi.sh or a *.hiapi.sh subdomain."""
-    parts = requests.utils.urlparse(url)
-    host = (parts.hostname or "").lower()
-    if parts.scheme != "https" or not host:
-        return False
-    return host == "hiapi.sh" or host.endswith(".hiapi.sh")
-
-
 class HiAPIClient:
     def __init__(
         self,
@@ -407,20 +398,17 @@ class HiAPIClient:
     def download(self, url: str) -> DownloadOutcome:
         """Fetch a result file into memory, bounded by ``MAX_DOWNLOAD_BYTES``.
 
-        The files are served from HiAPI storage, but a model may hand back a
-        signed URL on another host. The API key is attached only for https URLs
-        on hiapi.sh / *.hiapi.sh (see :func:`is_hiapi_host`); every other host is
-        fetched with anonymous headers, because the session carries no
-        Authorization default.
+        Result files are public storage URLs, so this request never carries the
+        API key - not even for hiapi.sh hosts. The key only ever goes to the API
+        base URL (``self.auth_headers`` is attached per API call). The session
+        itself has no Authorization default, so anonymous here means anonymous.
 
         Never raises: a too large or broken file comes back with ``blob=None``
         and a reason, and the caller returns the URL instead.
         """
-        headers = self.auth_headers if is_hiapi_host(url) else {}
         try:
             response = self.session.get(
                 url,
-                headers=headers,
                 timeout=(CONNECT_TIMEOUT, DOWNLOAD_TIMEOUT),
                 stream=True,
             )

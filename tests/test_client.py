@@ -274,7 +274,8 @@ def test_session_carries_no_authorization_default():
     assert "Authorization" not in api_request.headers  # only added per call
 
 
-def test_download_sends_key_only_to_hiapi_hosts():
+def test_download_never_carries_the_key():
+    """Result files are public URLs: no Authorization, whatever the host."""
     session = requests.Session()
     adapter = CapturingAdapter()
     session.mount("https://", adapter)
@@ -283,22 +284,22 @@ def test_download_sends_key_only_to_hiapi_hosts():
 
     outcome = client.download("https://temp.hiapi.sh/a/b.png")
     assert outcome.ok and outcome.blob == b"img" and outcome.mime_type == "image/png"
-    assert adapter.requests[0].headers["Authorization"] == "Bearer secret-key"
 
-    client.download("https://cdn.example.com/a/b.png")
-    assert "Authorization" not in adapter.requests[1].headers
+    for url in [
+        "https://temp.hiapi.sh/a/b.png",
+        "https://cdn.example.com/a/b.png",
+        "http://temp.hiapi.sh/a/b.png",
+        "https://hiapi.sh.evil.example/a.png",
+    ]:
+        client.download(url)
+        request = adapter.requests[-1]
+        assert "Authorization" not in request.headers, url
+        assert "authorization" not in {key.lower() for key in request.headers}
+
     prepared = session.prepare_request(
         requests.Request("GET", "https://cdn.example.com/a/c.png")
     )
     assert "Authorization" not in prepared.headers
-
-    # Plain http is never trusted with the key, even on a hiapi host.
-    client.download("http://temp.hiapi.sh/a/b.png")
-    assert "Authorization" not in adapter.requests[2].headers
-
-    # Nor is a look-alike host.
-    client.download("https://hiapi.sh.evil.example/a.png")
-    assert "Authorization" not in adapter.requests[3].headers
 
 
 def snapshot_file(tmp_path):

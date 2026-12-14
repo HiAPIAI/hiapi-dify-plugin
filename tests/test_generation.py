@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 import utils.generation as generation
@@ -361,3 +363,4 @@ def test_oversized_result_returns_a_link_not_an_error(catalog, transport, monkey
     assert payload["files"] == [
         {"url": "https://temp.hiapi.sh/big.mp4", "inline": False, "reason": "too_large"}
     ]
+
