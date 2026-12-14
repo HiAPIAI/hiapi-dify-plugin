@@ -128,6 +128,7 @@ Check the remaining balance any time with `GET /v1/account/balance`, or on the d
 | `Model 'x' is 'offline'` | That model is temporarily unavailable; check hiapi.ai/models |
 | `Task … failed: …` | The upstream provider rejected the input (bad size, missing image, content policy). The message is the API's own text |
 | `… is still 'handling' after Ns` | Not an error: keep the task id and call **Get Task Result** later |
+| Install fails with “plugin … has a bad signature” | A self-hosted Dify verifies signatures by default. Set `FORCE_VERIFYING_SIGNATURE=false` for `plugin_daemon` (or install from the Marketplace, where packages are signed) |
 | Dify reports the tool failed after ~10 minutes | Our tool answers at 540 s, but a slow Dify may still cut the call at `PLUGIN_DAEMON_TIMEOUT=600`. Set `wait` off and collect with **Get Task Result**, or raise both `PLUGIN_DAEMON_TIMEOUT` (Dify) and `HIAPI_MAX_WAIT_SECONDS` (plugin env) |
 
 ## Environment variables (optional)
