@@ -113,6 +113,15 @@ def env_float(name: str, default: float) -> float:
     return value if value > 0 else default
 
 
+def is_hiapi_host(url: str) -> bool:
+    """True for https URLs on hiapi.sh or a *.hiapi.sh subdomain."""
+    parts = requests.utils.urlparse(url)
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or not host:
+        return False
+    return host == "hiapi.sh" or host.endswith(".hiapi.sh")
+
+
 class HiAPIClient:
     def __init__(
         self,
@@ -130,15 +139,20 @@ class HiAPIClient:
             base_url or os.environ.get("HIAPI_BASE_URL") or DEFAULT_BASE_URL
         ).rstrip("/")
         self.session = session or requests.Session()
+        # The API key is *not* a session default header: requests merges session
+        # headers into every request, so a session default would also travel to
+        # third-party result URLs. It is attached per request instead (below).
         self.session.headers.update(
-            {
-                "Authorization": f"Bearer {api_key}",
-                "User-Agent": f"hiapi-dify-plugin/{plugin_version()} ({_client_os()})",
-            }
+            {"User-Agent": f"hiapi-dify-plugin/{plugin_version()} ({_client_os()})"}
         )
         self.poll_interval = poll_interval or env_float(
             "HIAPI_POLL_INTERVAL_SECONDS", DEFAULT_POLL_INTERVAL_SECONDS
         )
+
+    @property
+    def auth_headers(self) -> dict[str, str]:
+        """Headers for calls to the HiAPI API itself (never a session default)."""
+        return {"Authorization": f"Bearer {self.api_key}"}
 
     # ------------------------------------------------------------------ HTTP
     def _unwrap(self, response: requests.Response, context: str) -> Any:
@@ -178,6 +192,7 @@ class HiAPIClient:
         """Cheap authenticated call; raises :class:`AuthError` on a bad key."""
         response = self.session.get(
             f"{self.base_url}/v1/account/balance",
+            headers=self.auth_headers,
             timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),
         )
         data = self._unwrap(response, "Checking the HiAPI API key")
@@ -216,7 +231,7 @@ class HiAPIClient:
                 response = self.session.post(
                     url,
                     json=payload,
-                    headers={"Idempotency-Key": key},
+                    headers={**self.auth_headers, "Idempotency-Key": key},
                     timeout=(CONNECT_TIMEOUT, SUBMIT_TIMEOUT),
                 )
             except requests.RequestException as exc:
@@ -278,7 +293,9 @@ class HiAPIClient:
         for attempt in range(POLL_RETRIES + 1):
             try:
                 response = self.session.get(
-                    url, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT)
+                    url,
+                    headers=self.auth_headers,
+                    timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),
                 )
                 if response.status_code not in TRANSIENT_HTTP_STATUSES:
                     data = self._unwrap(response, context)
@@ -359,13 +376,13 @@ class HiAPIClient:
     def download(self, url: str) -> tuple[bytes, str] | None:
         """Download a result file. Returns ``None`` instead of raising.
 
-        The files are served from HiAPI storage; the API key is only attached
-        for HiAPI hosts so it never leaks to a third party.
+        The files are served from HiAPI storage, but a model may hand back a
+        signed URL on another host. The API key is attached only for https URLs
+        on hiapi.sh / *.hiapi.sh (see :func:`is_hiapi_host`); every other host is
+        fetched with anonymous headers, because the session carries no
+        Authorization default.
         """
-        host = (requests.utils.urlparse(url).hostname or "").lower()
-        headers = {}
-        if host == "hiapi.sh" or host.endswith(".hiapi.sh"):
-            headers["Authorization"] = f"Bearer {self.api_key}"
+        headers = self.auth_headers if is_hiapi_host(url) else {}
         try:
             response = self.session.get(
                 url,

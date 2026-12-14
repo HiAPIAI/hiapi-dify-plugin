@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import io
 import json
 
 import pytest
 import requests
+from urllib3.response import HTTPResponse
 
 from utils.client import (
     DuplicateRequestError,
@@ -215,17 +217,71 @@ def test_rejected_key_raises_auth_error():
         client.check_credentials()
 
 
-def test_download_sends_key_only_to_hiapi_hosts():
-    client, session = client_with(
-        FakeResponse(200, content=b"img", headers={"Content-Type": "image/png"}),
-        FakeResponse(200, content=b"img", headers={"Content-Type": "image/png"}),
+class CapturingAdapter(requests.adapters.BaseAdapter):
+    """A real requests adapter that records the prepared request it receives."""
+
+    def __init__(self, body=b"img", content_type="image/png"):
+        super().__init__()
+        self.body = body
+        self.content_type = content_type
+        self.requests = []
+
+    def send(self, request, **kwargs):  # noqa: ANN001, ANN003
+        self.requests.append(request)
+        response = requests.Response()
+        response.status_code = 200
+        response.headers = requests.structures.CaseInsensitiveDict(
+            {"Content-Type": self.content_type}
+        )
+        response.raw = HTTPResponse(
+            body=io.BytesIO(self.body), preload_content=False, status=200
+        )
+        response.request = request
+        return response
+
+    def close(self):
+        pass
+
+
+def test_session_carries_no_authorization_default():
+    """requests merges session headers into every request, so the key must not be one."""
+    client = HiAPIClient("secret-key")
+    prepared = client.session.prepare_request(
+        requests.Request("GET", "https://cdn.example.com/a/b.png")
     )
+    assert "Authorization" not in prepared.headers
+
+    api_request = client.session.prepare_request(
+        requests.Request("GET", f"{client.base_url}/v1/tasks/tk-1")
+    )
+    assert "Authorization" not in api_request.headers  # only added per call
+
+
+def test_download_sends_key_only_to_hiapi_hosts():
+    session = requests.Session()
+    adapter = CapturingAdapter()
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
+    client = HiAPIClient("secret-key", session=session)
+
     blob, mime = client.download("https://temp.hiapi.sh/a/b.png")
     assert blob == b"img" and mime == "image/png"
-    assert session.calls[0]["headers"]["Authorization"].startswith("Bearer ")
+    assert adapter.requests[0].headers["Authorization"] == "Bearer secret-key"
 
     client.download("https://cdn.example.com/a/b.png")
-    assert "Authorization" not in session.calls[1]["headers"]
+    assert "Authorization" not in adapter.requests[1].headers
+    prepared = session.prepare_request(
+        requests.Request("GET", "https://cdn.example.com/a/c.png")
+    )
+    assert "Authorization" not in prepared.headers
+
+    # Plain http is never trusted with the key, even on a hiapi host.
+    client.download("http://temp.hiapi.sh/a/b.png")
+    assert "Authorization" not in adapter.requests[2].headers
+
+    # Nor is a look-alike host.
+    client.download("https://hiapi.sh.evil.example/a.png")
+    assert "Authorization" not in adapter.requests[3].headers
 
 
 def snapshot_file(tmp_path):
