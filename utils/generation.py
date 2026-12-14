@@ -334,6 +334,52 @@ def validate_model(
 
 
 # ---------------------------------------------------------------- input build
+def image_assignments(
+    spec: dict[str, Any] | None,
+    urls: list[str],
+    category: str,
+    model_id: str,
+) -> dict[str, Any]:
+    """Map reference image URLs onto the fields of the selected model.
+
+    A model without a list field takes one picture only: passing several is a
+    user mistake, and sending them to a field the model does not have would be
+    a confusing 422 later, so it is rejected here with an explicit message.
+    """
+    if not urls:
+        return {}
+    if spec is None:
+        # Unknown (brand new) model id: HiAPI's convention for image input.
+        return {"image_urls": urls}
+
+    fields = image_input_fields(spec)
+    if not fields:
+        raise ValueError(
+            f"Model '{model_id}' does not take reference images. Remove"
+            " 'Image URLs' or pick an image-to-image / image-to-video model."
+        )
+    if len(urls) == 1:
+        field, accepts_list = choose_image_field(spec, 1, category)
+        return {field: urls if accepts_list else urls[0]}
+
+    for name, accepts_list in fields:
+        if accepts_list:
+            return {name: urls}
+
+    available = {name for name, _ in fields}
+    first = next((name for name in FIRST_FRAME_FIELDS if name in available), None)
+    last = next((name for name in LAST_FRAME_FIELDS if name in available), None)
+    if len(urls) == 2 and first and last:
+        # seedance-style "first frame + last frame" models.
+        return {first: urls[0], last: urls[1]}
+
+    raise ValueError(
+        f"Model '{model_id}' accepts a single reference image"
+        f" ({', '.join(sorted(available))}), but {len(urls)} URLs were given."
+        " Pass one URL or choose a model with a multi-image field."
+    )
+
+
 def build_inputs(
     category: str,
     params: dict[str, Any],
@@ -341,12 +387,11 @@ def build_inputs(
     prompt_text: str,
 ) -> dict[str, Any]:
     inputs: dict[str, Any] = {prompt_field(category, spec): prompt_text}
+    model_id = str((spec or {}).get("id") or "the selected model")
 
     if category in ("image", "video"):
         urls = parse_url_list(params.get("image_urls"))
-        if urls:
-            field, accepts_list = choose_image_field(spec, len(urls), category)
-            inputs[field] = urls if accepts_list else urls[0]
+        inputs.update(image_assignments(spec, urls, category, model_id))
 
     extra = parse_json_object(params.get("extra_params"))
     inputs.update(extra)

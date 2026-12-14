@@ -294,3 +294,38 @@ def test_models_outside_the_dropdown_map_images_correctly():
         assert image_inputs, model_id
         mapped += 1
     assert mapped == 5
+
+
+def test_several_images_on_a_single_image_model_are_rejected():
+    catalog = snapshot_catalog()
+    for model_id in ("veo-3.1-fast/image-to-video", "recraft/creative-upscale"):
+        spec = catalog.lookup(model_id)
+        assert spec, model_id
+        with pytest.raises(ValueError) as info:
+            generation.build_inputs(
+                spec["category"], {"image_urls": "https://a/1.png\nhttps://a/2.png"}, spec, "p"
+            )
+        assert model_id in str(info.value)
+        assert "single reference image" in str(info.value)
+
+
+def test_reference_images_on_a_text_only_model_are_rejected():
+    catalog = snapshot_catalog()
+    spec = catalog.lookup("flux-2-klein-4b/text-to-image")
+    with pytest.raises(ValueError, match="does not take reference images"):
+        generation.build_inputs("image", {"image_urls": "https://a/1.png"}, spec, "p")
+
+
+def test_first_and_last_frame_models_get_both_frames():
+    catalog = snapshot_catalog()
+    spec = catalog.lookup("minimax-h3-lite/image-to-video")
+    two = generation.build_inputs(
+        "video", {"image_urls": "https://a/first.png\nhttps://a/last.png"}, spec, "p"
+    )
+    assert two == {
+        "prompt": "p",
+        "first_frame_image": "https://a/first.png",
+        "last_frame_image": "https://a/last.png",
+    }
+    one = generation.build_inputs("video", {"image_urls": "https://a/first.png"}, spec, "p")
+    assert one == {"prompt": "p", "first_frame_image": "https://a/first.png"}
