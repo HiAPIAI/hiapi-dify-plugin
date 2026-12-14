@@ -39,6 +39,9 @@ from utils.models_catalog import ModelsCatalog, get_catalog
 # tool must answer inside that window; anything longer is collected with
 # get_task instead of being waited on.
 DEFAULT_WAIT_SECONDS = {"image": 540, "video": 540, "audio": 300, "task": 540}
+# Part of the call budget kept for pulling the result files after the task ends.
+DOWNLOAD_RESERVE_SECONDS = 45.0
+MIN_DOWNLOAD_SECONDS = 5.0
 DEFAULT_MAX_WAIT_SECONDS = 540
 TIMEOUT_ENV = {
     "image": "HIAPI_IMAGE_TIMEOUT_SECONDS",
@@ -442,6 +445,7 @@ def emit_outputs(
     data: dict[str, Any],
     model_id: str,
     task_id: str,
+    deadline: float | None = None,
 ) -> Generator[ToolInvokeMessage, None, None]:
     """Yield the generated files, their URLs and a machine-readable summary."""
     outputs = client.output_items(data)
@@ -450,7 +454,10 @@ def emit_outputs(
     for item in outputs:
         url = str(item.get("url"))
         kind = str(item.get("type") or category)
-        outcome = client.download(url)
+        remaining = None if deadline is None else deadline - time.monotonic()
+        outcome = client.download(
+            url, timeout=None if remaining is None else max(MIN_DOWNLOAD_SECONDS, remaining)
+        )
         if outcome.ok:
             filename = _filename(url, outcome.mime_type, category)
             files.append(
@@ -527,6 +534,10 @@ def execute_generation(
         # A broken catalog must never block generation.
         inputs = build_inputs(category, params, None, prompt_text)
 
+    # The budget covers the whole call (submit + polling + download), because
+    # Dify measures the same window when it enforces PLUGIN_DAEMON_TIMEOUT.
+    budget = resolve_timeout(category, params)
+    started = time.monotonic()
     # One key per user click; retries inside create_task reuse it, so a broken
     # connection cannot bill the same generation twice.
     task_id = client.create_task(
@@ -553,10 +564,10 @@ def execute_generation(
         )
         return
 
-    timeout = resolve_timeout(category, params)
-    started = time.monotonic()
+    deadline = started + budget
+    remaining = deadline - time.monotonic() - DOWNLOAD_RESERVE_SECONDS
     try:
-        data = client.wait(task_id, timeout)
+        data = client.wait(task_id, max(0.0, remaining))
     except TaskTimeoutError as exc:
         yield tool.create_text_message(
             f"{exc} The task was created {int(time.monotonic() - started)}s ago."
@@ -583,7 +594,9 @@ def execute_generation(
             " running; the get_task tool can collect it later)"
         ) from exc
 
-    yield from emit_outputs(tool, category, client, data, model_id, task_id)
+    yield from emit_outputs(
+        tool, category, client, data, model_id, task_id, deadline=deadline
+    )
 
 
 def run_task_lookup(
@@ -603,11 +616,16 @@ def run_task_lookup(
         )
 
     wait = bool(params.get("wait"))
-    timeout = resolve_timeout("task", params)
+    budget = resolve_timeout("task", params)
     started = time.monotonic()
+    deadline = started + budget
 
     try:
-        data = client.wait(task_id, timeout) if wait else client.get_task(task_id)
+        if wait:
+            remaining = deadline - time.monotonic() - DOWNLOAD_RESERVE_SECONDS
+            data = client.wait(task_id, max(0.0, remaining))
+        else:
+            data = client.get_task(task_id)
     except TaskTimeoutError as exc:
         data = {"taskId": task_id, "status": exc.status}
         yield tool.create_text_message(str(exc))
@@ -630,7 +648,9 @@ def run_task_lookup(
     model_id = str(data.get("model") or "")
 
     if status in ("success",) and client.output_items(data):
-        yield from emit_outputs(tool, "file", client, data, model_id, task_id)
+        yield from emit_outputs(
+            tool, "file", client, data, model_id, task_id, deadline=deadline
+        )
         return
 
     outputs = client.output_items(data)

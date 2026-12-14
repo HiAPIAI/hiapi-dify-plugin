@@ -395,7 +395,7 @@ class HiAPIClient:
                 items.append(item)
         return items
 
-    def download(self, url: str) -> DownloadOutcome:
+    def download(self, url: str, timeout: float | None = None) -> DownloadOutcome:
         """Fetch a result file into memory, bounded by ``MAX_DOWNLOAD_BYTES``.
 
         Result files are public storage URLs, so this request never carries the
@@ -409,7 +409,10 @@ class HiAPIClient:
         try:
             response = self.session.get(
                 url,
-                timeout=(CONNECT_TIMEOUT, DOWNLOAD_TIMEOUT),
+                timeout=(
+                    CONNECT_TIMEOUT,
+                    max(1.0, min(DOWNLOAD_TIMEOUT, timeout or DOWNLOAD_TIMEOUT)),
+                ),
                 stream=True,
             )
         except requests.RequestException:

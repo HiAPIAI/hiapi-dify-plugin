@@ -136,7 +136,8 @@ def test_wait_false_returns_the_task_id_without_polling(catalog, transport):
     assert payload["status_detail"] == "submitted"
 
 
-def test_timeout_returns_the_task_id_instead_of_an_error(catalog, transport):
+def test_timeout_returns_the_task_id_instead_of_an_error(catalog, transport, monkeypatch):
+    monkeypatch.setattr(generation, "DOWNLOAD_RESERVE_SECONDS", 0.0)
     transport(
         FakeResponse(200, {"code": 200, "data": {"taskId": "tk-44"}}),
         *[FakeResponse(200, task_body("handling", task_id="tk-44"))] * 10,
@@ -215,10 +216,11 @@ def test_get_task_honours_its_own_timeout_env(monkeypatch):
         def output_items(data):
             return []
 
+    monkeypatch.setattr(generation, "DOWNLOAD_RESERVE_SECONDS", 0.0)
     monkeypatch.setattr(generation, "HiAPIClient", StubClient)
     tool = FakeTool()
     list(generation.run_task_lookup(tool, {"task_id": "tk-1", "wait": True}))
-    assert seen["timeout"] == 120
+    assert 119.0 < seen["timeout"] <= 120.0
     assert generation.resolve_timeout("task", {}) == 120
 
 
@@ -364,3 +366,35 @@ def test_oversized_result_returns_a_link_not_an_error(catalog, transport, monkey
         {"url": "https://temp.hiapi.sh/big.mp4", "inline": False, "reason": "too_large"}
     ]
 
+
+def test_wait_budget_leaves_room_for_submit_and_download(catalog, monkeypatch):
+    """The whole call must fit in Dify's window, not just the polling loop."""
+    seen = {}
+
+    class StubClient:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def create_task(self, model, inputs, idempotency_key=None):
+            time.sleep(0.05)  # pretend the submit took a moment
+            return "tk-60"
+
+        def wait(self, task_id, timeout):
+            seen["wait"] = timeout
+            return {"taskId": task_id, "status": "success", "output": []}
+
+        @staticmethod
+        def output_items(data):
+            return []
+
+    monkeypatch.setattr(generation, "HiAPIClient", StubClient)
+    monkeypatch.setattr(generation, "DOWNLOAD_RESERVE_SECONDS", 30.0)
+    monkeypatch.setattr(generation, "get_catalog", lambda: ModelsCatalog(fetcher=lambda url: {"models": []}))
+    tool = FakeTool()
+    list(
+        generation.execute_generation(
+            tool, "image", {"prompt": "x", "model_id": "m", "timeout_seconds": 100}
+        )
+    )
+    # 100 s budget - 30 s download reserve - submit time
+    assert 69.0 < seen["wait"] <= 70.0
