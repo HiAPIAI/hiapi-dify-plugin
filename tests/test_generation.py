@@ -106,7 +106,8 @@ def test_wait_true_returns_the_file_url_and_task_id(catalog, transport):
     list(generation.execute_generation(tool, "image", params))
 
     kinds = [message[0] for message in tool.messages]
-    assert kinds == ["blob", "image", "text", "json"]
+    # The file arrives once, as a blob; no duplicate preview message.
+    assert kinds == ["blob", "text", "json"]
     blob = tool.messages[0]
     assert blob[1] == b"jpeg-bytes"
     assert blob[2]["mime_type"] == "image/jpeg"
@@ -329,3 +330,34 @@ def test_first_and_last_frame_models_get_both_frames():
     }
     one = generation.build_inputs("video", {"image_urls": "https://a/first.png"}, spec, "p")
     assert one == {"prompt": "p", "first_frame_image": "https://a/first.png"}
+
+
+def test_oversized_result_returns_a_link_not_an_error(catalog, transport, monkeypatch):
+    monkeypatch.setattr(generation, "MAX_DOWNLOAD_BYTES", 1024)
+    monkeypatch.setattr("utils.client.MAX_DOWNLOAD_BYTES", 1024)
+    transport(
+        FakeResponse(200, {"code": 200, "data": {"taskId": "tk-50"}}),
+        FakeResponse(
+            200,
+            task_body(
+                "success",
+                task_id="tk-50",
+                output=[{"type": "video", "url": "https://temp.hiapi.sh/big.mp4"}],
+            ),
+        ),
+        FakeResponse(200, content=b"x" * 4096, headers={"Content-Type": "video/mp4"}),
+    )
+    tool = FakeTool()
+    list(
+        generation.execute_generation(
+            tool, "video", {"prompt": "a wave", "model_id": "any-video-id", "wait": True}
+        )
+    )
+    kinds = [message[0] for message in tool.messages]
+    # one text explains the inline limit, one is the usual summary
+    assert kinds == ["text", "text", "json"]
+    assert "1 KB" in tool.messages[0][1]
+    payload = tool.messages[-1][1]
+    assert payload["files"] == [
+        {"url": "https://temp.hiapi.sh/big.mp4", "inline": False, "reason": "too_large"}
+    ]

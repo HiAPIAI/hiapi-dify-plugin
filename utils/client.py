@@ -23,7 +23,7 @@ import re
 import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import requests
 
@@ -34,7 +34,10 @@ CONNECT_TIMEOUT = 15
 READ_TIMEOUT = 30
 SUBMIT_TIMEOUT = 60
 DOWNLOAD_TIMEOUT = 120
-MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
+# manifest.yaml grants 256 MB; Python + SDK + the catalog snapshot already use a
+# large part of it, and a blob is copied several times on its way to Dify, so the
+# inline limit stays small. Larger results are returned as a URL instead.
+MAX_DOWNLOAD_BYTES = 24 * 1024 * 1024
 
 # One extra attempt per ambiguous submit failure (network error / 5xx).
 CREATE_RETRIES = 2
@@ -47,6 +50,23 @@ TRANSIENT_HTTP_STATUSES = (429, 500, 502, 503, 504)
 
 SUCCESS_STATUSES = ("success",)
 FAILURE_STATUSES = ("fail", "failed", "error", "cancelled", "canceled")
+
+
+class DownloadOutcome(NamedTuple):
+    """Result of fetching a generated file.
+
+    ``blob`` is ``None`` when the file could not be inlined; ``reason`` then says
+    why (``too_large`` or ``failed``) so the caller can explain it instead of
+    failing the whole call.
+    """
+
+    blob: bytes | None
+    mime_type: str
+    reason: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return self.blob is not None
 
 
 class HiAPIError(Exception):
@@ -373,14 +393,17 @@ class HiAPIClient:
                 items.append(item)
         return items
 
-    def download(self, url: str) -> tuple[bytes, str] | None:
-        """Download a result file. Returns ``None`` instead of raising.
+    def download(self, url: str) -> DownloadOutcome:
+        """Fetch a result file into memory, bounded by ``MAX_DOWNLOAD_BYTES``.
 
         The files are served from HiAPI storage, but a model may hand back a
         signed URL on another host. The API key is attached only for https URLs
         on hiapi.sh / *.hiapi.sh (see :func:`is_hiapi_host`); every other host is
         fetched with anonymous headers, because the session carries no
         Authorization default.
+
+        Never raises: a too large or broken file comes back with ``blob=None``
+        and a reason, and the caller returns the URL instead.
         """
         headers = self.auth_headers if is_hiapi_host(url) else {}
         try:
@@ -391,25 +414,28 @@ class HiAPIClient:
                 stream=True,
             )
         except requests.RequestException:
-            return None
-        if not response.ok:
-            response.close()
-            return None
-        chunks: list[bytes] = []
-        size = 0
+            return DownloadOutcome(None, "", "failed")
         try:
+            if not response.ok:
+                return DownloadOutcome(None, "", "failed")
+            mime = (response.headers.get("Content-Type") or "").split(";")[0].strip()
+            declared = response.headers.get("Content-Length")
+            if declared and declared.isdigit() and int(declared) > MAX_DOWNLOAD_BYTES:
+                return DownloadOutcome(None, mime or "application/octet-stream", "too_large")
+            buffer = bytearray()
             for chunk in response.iter_content(chunk_size=256 * 1024):
                 if not chunk:
                     continue
-                size += len(chunk)
-                if size > MAX_DOWNLOAD_BYTES:
-                    return None
-                chunks.append(chunk)
+                buffer.extend(chunk)
+                if len(buffer) > MAX_DOWNLOAD_BYTES:
+                    # Stop downloading an oversized file instead of buffering it.
+                    return DownloadOutcome(
+                        None, mime or "application/octet-stream", "too_large"
+                    )
         except requests.RequestException:
-            return None
+            return DownloadOutcome(None, "", "failed")
         finally:
             response.close()
-        if not chunks:
-            return None
-        mime = (response.headers.get("Content-Type") or "").split(";")[0].strip()
-        return b"".join(chunks), mime or "application/octet-stream"
+        if not buffer:
+            return DownloadOutcome(None, "", "failed")
+        return DownloadOutcome(bytes(buffer), mime or "application/octet-stream")

@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 from dify_plugin.entities.tool import ToolInvokeMessage
 
 from utils.client import (
+    MAX_DOWNLOAD_BYTES,
     HiAPIClient,
     HiAPIError,
     TaskFailedError,
@@ -399,6 +400,15 @@ def build_inputs(
 
 
 # ------------------------------------------------------------------- messages
+def human_size(num_bytes: int) -> str:
+    """Short human readable size for user facing messages."""
+    if num_bytes >= 1024 * 1024:
+        return f"{num_bytes / (1024 * 1024):.0f} MB"
+    if num_bytes >= 1024:
+        return f"{num_bytes / 1024:.0f} KB"
+    return f"{num_bytes} bytes"
+
+
 def _extension_from_url(url: str) -> str:
     path = urlparse(url).path
     _, ext = os.path.splitext(path)
@@ -440,19 +450,30 @@ def emit_outputs(
     for item in outputs:
         url = str(item.get("url"))
         kind = str(item.get("type") or category)
-        downloaded = client.download(url)
-        if downloaded is not None:
-            blob, mime = downloaded
-            filename = _filename(url, mime, category)
-            files.append({"url": url, "mime_type": mime, "filename": filename})
+        outcome = client.download(url)
+        if outcome.ok:
+            filename = _filename(url, outcome.mime_type, category)
+            files.append(
+                {
+                    "url": url,
+                    "mime_type": outcome.mime_type,
+                    "filename": filename,
+                }
+            )
             yield tool.create_blob_message(
-                blob,
-                meta={"mime_type": mime, "filename": filename, "type": kind},
+                outcome.blob,
+                meta={"mime_type": outcome.mime_type, "filename": filename, "type": kind},
             )
         else:
-            files.append({"url": url})
-        if kind == "image":
-            yield tool.create_image_message(url)
+            files.append({"url": url, "inline": False, "reason": outcome.reason or "failed"})
+            if outcome.reason == "too_large":
+                yield tool.create_text_message(
+                    f"The generated {kind} is larger than the"
+                    f" {human_size(MAX_DOWNLOAD_BYTES)} inline limit, so it is"
+                    f" returned as a link instead of a file: {url}"
+                )
+            if kind == "image":
+                yield tool.create_image_message(url)
 
     status = str(data.get("status") or "success")
     yield tool.create_text_message(_summary(task_id, model_id, status, outputs))

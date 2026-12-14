@@ -209,6 +209,21 @@ def test_ambiguous_submit_failure_warns_about_billing():
     assert "charg" in message
 
 
+def test_oversized_file_is_not_buffered():
+    """A 256 MB plugin budget cannot hold a big video: report the URL instead."""
+    session = requests.Session()
+    adapter = CapturingAdapter(body=b"x" * 2048)
+    session.mount("https://", adapter)
+    client = HiAPIClient("secret-key", session=session)
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr("utils.client.MAX_DOWNLOAD_BYTES", 1024)
+    try:
+        outcome = client.download("https://temp.hiapi.sh/big.mp4")
+        assert not outcome.ok and outcome.reason == "too_large"
+    finally:
+        monkeypatch.undo()
+
+
 def test_rejected_key_raises_auth_error():
     from utils.client import AuthError
 
@@ -264,8 +279,8 @@ def test_download_sends_key_only_to_hiapi_hosts():
     session.mount("http://", adapter)
     client = HiAPIClient("secret-key", session=session)
 
-    blob, mime = client.download("https://temp.hiapi.sh/a/b.png")
-    assert blob == b"img" and mime == "image/png"
+    outcome = client.download("https://temp.hiapi.sh/a/b.png")
+    assert outcome.ok and outcome.blob == b"img" and outcome.mime_type == "image/png"
     assert adapter.requests[0].headers["Authorization"] == "Bearer secret-key"
 
     client.download("https://cdn.example.com/a/b.png")
