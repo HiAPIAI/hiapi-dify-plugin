@@ -1,0 +1,177 @@
+"""End-to-end tool flow with a fake transport: no network, no billing."""
+
+from __future__ import annotations
+
+import pytest
+
+import utils.generation as generation
+from utils.client import HiAPIClient
+from utils.models_catalog import ModelsCatalog
+
+from test_client import FakeResponse, FakeSession, task_body
+
+
+class FakeTool:
+    """Captures the messages a Dify tool would emit."""
+
+    def __init__(self, credentials=None):
+        self.messages = []
+        self.runtime = type(
+            "Runtime",
+            (),
+            {
+                "credentials": (
+                    {"hiapi_api_key": "test-key"} if credentials is None else credentials
+                )
+            },
+        )()
+
+    def create_text_message(self, text):
+        message = ("text", text)
+        self.messages.append(message)
+        return message
+
+    def create_json_message(self, payload):
+        message = ("json", payload)
+        self.messages.append(message)
+        return message
+
+    def create_blob_message(self, blob, meta=None):
+        message = ("blob", blob, meta)
+        self.messages.append(message)
+        return message
+
+    def create_image_message(self, url):
+        message = ("image", url)
+        self.messages.append(message)
+        return message
+
+
+@pytest.fixture
+def catalog(monkeypatch):
+    catalog = ModelsCatalog(
+        fetcher=lambda url: {
+            "models": [
+                {
+                    "id": "img-model",
+                    "category": "image",
+                    "availability": "online",
+                    "protocol": "tasks",
+                    "input": [{"name": "prompt", "required": True}],
+                }
+            ]
+        }
+    )
+    monkeypatch.setattr(generation, "get_catalog", lambda: catalog)
+    return catalog
+
+
+@pytest.fixture
+def transport(monkeypatch):
+    def factory(*answers):
+        session = FakeSession(*answers)
+        monkeypatch.setattr(
+            generation,
+            "HiAPIClient",
+            lambda key, base_url=None: HiAPIClient(
+                key, base_url=base_url, session=session, poll_interval=0.001
+            ),
+        )
+        return session
+
+    return factory
+
+
+def test_wait_true_returns_the_file_url_and_task_id(catalog, transport):
+    success = task_body(
+        "success",
+        task_id="tk-42",
+        output=[
+            {
+                "artifactId": "1",
+                "type": "image",
+                "url": "https://temp.hiapi.sh/x/out.jpg",
+                "expireAt": 1,
+            }
+        ],
+    )
+    transport(
+        FakeResponse(200, {"code": 200, "data": {"taskId": "tk-42"}}),
+        FakeResponse(200, success),
+        FakeResponse(200, content=b"jpeg-bytes", headers={"Content-Type": "image/jpeg"}),
+    )
+
+    tool = FakeTool()
+    params = {"prompt": "a cat", "model": "img-model", "wait": True}
+    list(generation.execute_generation(tool, "image", params))
+
+    kinds = [message[0] for message in tool.messages]
+    assert kinds == ["blob", "image", "text", "json"]
+    blob = tool.messages[0]
+    assert blob[1] == b"jpeg-bytes"
+    assert blob[2]["mime_type"] == "image/jpeg"
+    payload = tool.messages[-1][1]
+    assert payload["task_id"] == "tk-42"
+    assert payload["urls"] == ["https://temp.hiapi.sh/x/out.jpg"]
+    assert payload["status"] == "success"
+
+
+def test_wait_false_returns_the_task_id_without_polling(catalog, transport):
+    session = transport(
+        FakeResponse(200, {"code": 200, "data": {"taskId": "tk-43"}})
+    )
+    tool = FakeTool()
+    list(
+        generation.execute_generation(
+            tool, "image", {"prompt": "a cat", "model": "img-model", "wait": False}
+        )
+    )
+
+    assert len(session.calls) == 1  # only the submit
+    payload = tool.messages[-1][1]
+    assert payload["task_id"] == "tk-43"
+    assert payload["status_detail"] == "submitted"
+
+
+def test_timeout_returns_the_task_id_instead_of_an_error(catalog, transport):
+    transport(
+        FakeResponse(200, {"code": 200, "data": {"taskId": "tk-44"}}),
+        *[FakeResponse(200, task_body("handling", task_id="tk-44"))] * 10,
+    )
+    tool = FakeTool()
+    list(
+        generation.execute_generation(
+            tool,
+            "image",
+            {"prompt": "a cat", "model": "img-model", "timeout_seconds": 0.05},
+        )
+    )
+    payload = tool.messages[-1][1]
+    assert payload["task_id"] == "tk-44"
+    assert payload["status_detail"] == "timeout"
+
+
+def test_category_mismatch_is_explained_before_any_request(catalog, transport):
+    session = transport()
+    tool = FakeTool()
+    with pytest.raises(ValueError, match="image model"):
+        list(generation.execute_generation(tool, "video", {"prompt": "a cat", "model": "img-model"}))
+    assert session.calls == []
+
+
+def test_missing_credentials_fail_fast(transport):
+    transport()
+    tool = FakeTool(credentials={})
+    with pytest.raises(Exception, match="API key"):
+        list(
+        generation.execute_generation(tool, "image", {"prompt": "a cat", "model": "img-model"})
+    )
+
+
+def test_get_task_reports_running_status(catalog, transport):
+    transport(FakeResponse(200, task_body("handling", task_id="tk-45")))
+    tool = FakeTool()
+    list(generation.run_task_lookup(tool, {"task_id": "tk-45"}))
+    payload = tool.messages[-1][1]
+    assert payload["status"] == "handling"
+    assert payload["status_detail"] == "running"
