@@ -49,27 +49,57 @@ TIMEOUT_ENV = {
 # Tool parameter that carries the prompt text for each category.
 PROMPT_PARAM = {"image": "prompt", "video": "prompt", "audio": "text"}
 
-# Image input field candidates, most specific first. A single reference image on
-# a video model means "first frame"; on an image model it means "source image".
-IMAGE_FIELD_CANDIDATES = {
-    "image": (
-        ("image_urls", True),
-        ("image_input", True),
-        ("image_url", False),
-        ("reference_image_urls", True),
-        ("reference_image_url", False),
-        ("input_image_url", False),
-    ),
-    "video": (
-        ("first_frame_url", False),
-        ("image_urls", True),
-        ("image_input", True),
-        ("image_url", False),
-        ("reference_image_urls", True),
-        ("reference_image_url", False),
-    ),
-}
-LIST_IMAGE_FIELDS = ("image_urls", "image_input", "reference_image_urls")
+# Reference-image input fields, most specific first, mirroring the HiAPI
+# ComfyUI node's catalog (py/hiapi_catalog.py) so both clients agree. The field
+# names come from the live models.json; a model that appears later is matched by
+# the name heuristic in ``is_image_field`` instead.
+IMAGE_FIELD_CANDIDATES = (
+    "image_urls",
+    "image_input",
+    "input_urls",  # gpt-image-2/image-to-image ("1 to 16 reference images")
+    "image_url",
+    "images",  # ideogram-v4.6/image-to-image, flux-3-video
+    "image",  # seedream-5.0-flash, flux-1-fill-pro, grok-imagine-image-2.0
+    "input_image",  # flux-1-kontext-max
+    "first_frame_url",
+    "first_frame_image",  # minimax-h3-lite/image-to-video
+    "last_frame_url",
+    "last_frame_image",
+    "start_image_url",  # happywan/image-to-video
+    "end_image_url",
+    "reference_image_urls",
+    "reference_image_url",
+    "reference_image",  # happyhorse-1.1/reference-to-video (string[])
+    "image_prompt",  # flux-1.1-pro: BFL's image prompting input is an image URL
+    "mask_url",
+    "mask",
+    "markup_url",
+    "init_image_url",
+    "person_image_url",
+    "product_image_url",
+    "model_image",
+    "garment_image",
+    "style_image",
+    "subject_image",
+)
+# Names that look like image inputs but carry a prompt, an enum or a count.
+IMAGE_FIELD_EXCLUDE = frozenset(
+    {"image_size", "image_quality", "num_images", "images_per_prompt", "reference_image_strength"}
+)
+# models.json types: arrays and plain strings; some entries are "unknown".
+LIST_FIELD_TYPES = frozenset({"string[]", "array", "array[string]", "array[file]"})
+SCALAR_FIELD_TYPES = frozenset({"string", "unknown", ""})
+IMAGE_NAME_TOKENS = ("image", "mask", "markup")
+IMAGE_NAME_SUFFIXES = ("_url", "_urls", "_image", "_images")
+# Fields that mean "the first frame"; a single reference image on a video model
+# belongs there, not in a generic list field.
+FIRST_FRAME_FIELDS = (
+    "first_frame_url",
+    "first_frame_image",
+    "start_image_url",
+    "image_url",
+)
+LAST_FRAME_FIELDS = ("last_frame_url", "last_frame_image", "end_image_url")
 
 MIME_BY_EXTENSION = {
     ".png": "image/png",
@@ -196,19 +226,81 @@ def prompt_field(category: str, spec: dict[str, Any] | None) -> str:
     return "prompt"
 
 
+def is_image_field(name: str, field_type: str) -> bool:
+    """True only for inputs that really take a picture URL."""
+    name = str(name or "")
+    if not name or name in IMAGE_FIELD_EXCLUDE:
+        return False
+    if field_type not in LIST_FIELD_TYPES and field_type not in SCALAR_FIELD_TYPES:
+        return False
+    if name in IMAGE_FIELD_CANDIDATES:
+        return True
+    return any(token in name for token in IMAGE_NAME_TOKENS) and name.endswith(
+        IMAGE_NAME_SUFFIXES
+    )
+
+
+# List-looking names, used when a model entry has no usable type ("unknown").
+LIST_IMAGE_FIELD_NAMES = frozenset(
+    {
+        "image_urls",
+        "images",
+        "image_input",
+        "input_urls",
+        "reference_image_urls",
+        "reference_image",
+    }
+)
+
+
+def is_list_field(name: str, field_type: str) -> bool:
+    if field_type in LIST_FIELD_TYPES:
+        return True
+    if field_type not in SCALAR_FIELD_TYPES:
+        return False
+    return name in LIST_IMAGE_FIELD_NAMES or name.endswith(("_urls", "_images"))
+
+
+def image_input_fields(spec: dict[str, Any] | None) -> list[tuple[str, bool]]:
+    """Image inputs of a model as ``(name, accepts_list)``, most specific first."""
+    if not spec:
+        return []
+    typed = {
+        str(item.get("name")): str(item.get("type") or "unknown")
+        for item in spec.get("input") or []
+        if item.get("name")
+    }
+    ordered = [name for name in IMAGE_FIELD_CANDIDATES if name in typed]
+    # Future model with a field name we do not know yet.
+    ordered += [
+        name
+        for name in typed
+        if name not in ordered and is_image_field(name, typed[name])
+    ]
+    return [
+        (name, is_list_field(name, typed[name]))
+        for name in ordered
+        if is_image_field(name, typed[name])
+    ]
+
+
 def choose_image_field(
     spec: dict[str, Any] | None, count: int, category: str = "image"
 ) -> tuple[str, bool]:
     """Pick the model's image input field. Returns ``(name, accepts_list)``."""
-    names = set(ModelsCatalog.input_names(spec))
-    if names:
-        candidates = IMAGE_FIELD_CANDIDATES.get(category, IMAGE_FIELD_CANDIDATES["image"])
+    fields = image_input_fields(spec)
+    if fields:
+        if category == "video" and count == 1:
+            # One picture for a video model means the first frame.
+            for wanted in FIRST_FRAME_FIELDS:
+                for name, accepts_list in fields:
+                    if name == wanted:
+                        return name, accepts_list
         if count > 1:
-            # Several references: only a list field can hold them all.
-            candidates = tuple(c for c in candidates if c[0] in LIST_IMAGE_FIELDS)
-        for field, accepts_list in candidates:
-            if field in names:
-                return field, accepts_list
+            for name, accepts_list in fields:
+                if accepts_list:
+                    return name, True
+        return fields[0]
     # Unknown model (brand new id not in the catalog): HiAPI's common convention.
     return "image_urls", True
 

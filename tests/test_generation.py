@@ -217,3 +217,80 @@ def test_get_task_honours_its_own_timeout_env(monkeypatch):
     list(generation.run_task_lookup(tool, {"task_id": "tk-1", "wait": True}))
     assert seen["timeout"] == 120
     assert generation.resolve_timeout("task", {}) == 120
+
+
+def snapshot_catalog(tmp_path=None):
+    """Catalog backed by the bundled snapshot (no network)."""
+
+    def offline(url):
+        raise RuntimeError("offline")
+
+    return ModelsCatalog(fetcher=offline)
+
+
+@pytest.mark.parametrize(
+    ("model_id", "urls", "expected"),
+    [
+        # field `image`, type listed as "unknown" in models.json
+        ("seedream-5.0-flash", ["https://a/1.png"], {"image": "https://a/1.png"}),
+        # field `images` (string[])
+        (
+            "ideogram-v4.6/image-to-image",
+            ["https://a/1.png", "https://a/2.png"],
+            {"images": ["https://a/1.png", "https://a/2.png"]},
+        ),
+        ("flux-1-kontext-max", ["https://a/1.png"], {"input_image": "https://a/1.png"}),
+        ("flux-1-fill-pro", ["https://a/1.png"], {"image": "https://a/1.png"}),
+        # video models: a single picture is the first frame, not a list field
+        ("happywan/image-to-video", ["https://a/1.png"], {"start_image_url": "https://a/1.png"}),
+        (
+            "minimax-h3-lite/image-to-video",
+            ["https://a/1.png"],
+            {"first_frame_image": "https://a/1.png"},
+        ),
+        # reference-to-video takes an array under `reference_image`
+        (
+            "happyhorse-1.1/reference-to-video",
+            ["https://a/1.png", "https://a/2.png"],
+            {"reference_image": ["https://a/1.png", "https://a/2.png"]},
+        ),
+    ],
+)
+def test_image_fields_follow_the_real_catalog(model_id, urls, expected):
+    catalog = snapshot_catalog()
+    spec = catalog.lookup(model_id)
+    assert spec, f"{model_id} missing from the bundled snapshot"
+
+    inputs = generation.build_inputs(
+        spec["category"], {"image_urls": "\n".join(urls)}, spec, "prompt"
+    )
+    for field, value in expected.items():
+        assert inputs[field] == value
+    for field in inputs:
+        assert "video" not in field and "audio" not in field
+
+
+def test_models_outside_the_dropdown_map_images_correctly():
+    """The dropdown is a shortlist; any catalog model must still map correctly."""
+    catalog = snapshot_catalog()
+    mapped = 0
+    for model_id in (
+        "gpt-image-2/image-to-image",
+        "nano-banana-3",
+        "flux-3-video",
+        "happyhorse-1.1/reference-to-video",
+        "seedream-5.0-flash",
+    ):
+        spec = catalog.lookup(model_id)
+        assert spec, model_id
+        inputs = generation.build_inputs(
+            spec["category"], {"image_urls": "https://a/1.png"}, spec, "prompt"
+        )
+        image_inputs = {
+            key: value
+            for key, value in inputs.items()
+            if key not in ("prompt", "text") and isinstance(value, (str, list))
+        }
+        assert image_inputs, model_id
+        mapped += 1
+    assert mapped == 5
