@@ -8,7 +8,7 @@ description:
   human:
     en_US: "Generate speech, sound effects or music with HiAPI audio models (Qwen TTS, ElevenLabs, Seed Audio, MiniMax Music, Stable Audio, Lyria, ...). Returns the audio file, its URL and the HiAPI task id."
     zh_Hans: "用 HiAPI 音频模型（Qwen TTS、ElevenLabs、Seed Audio、MiniMax Music、Stable Audio、Lyria 等）生成语音、音效或音乐。返回音频文件、URL 与 HiAPI 任务号。"
-  llm: "Turn text into speech, sound effects or music with HiAPI (a unified asynchronous API for Qwen TTS, ElevenLabs, Seed Audio, MiniMax Music, Stable Audio and Lyria models). Returns the audio file, its URL and the HiAPI task id."
+  llm: "Turn text into speech, sound effects or music with HiAPI (a unified asynchronous API for Qwen TTS, ElevenLabs, Seed Audio, MiniMax Music, Stable Audio and Lyria models). Returns the audio file, its URL and the HiAPI task id. Every call costs money: if the answer contains a task id (status_detail timeout or submitted) do NOT call this tool again - call get_task with that task id instead."
 parameters:
   - name: text
     type: string

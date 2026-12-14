@@ -8,7 +8,7 @@ description:
   human:
     en_US: "Generate or edit an image with HiAPI media models (FLUX, GPT Image, Nano Banana, Seedream, Qwen Image, Ideogram, ...). Returns the image file, its URL and the HiAPI task id."
     zh_Hans: "用 HiAPI 媒体模型（FLUX、GPT Image、Nano Banana、Seedream、Qwen Image、Ideogram 等）生成或编辑图片。返回图片文件、URL 与 HiAPI 任务号。"
-  llm: "Generate an image from a text prompt with HiAPI (a unified asynchronous API for FLUX, GPT Image, Nano Banana, Seedream, Qwen Image, Ideogram and 100+ other image models). Pass image_urls for image-to-image / editing. Returns the image file, the image URL and the HiAPI task id."
+  llm: "Generate an image from a text prompt with HiAPI (a unified asynchronous API for FLUX, GPT Image, Nano Banana, Seedream, Qwen Image, Ideogram and 100+ other image models). Pass image_urls for image-to-image / editing. Returns the image file, the image URL and the HiAPI task id. Every call costs money: if the answer contains a task id (status_detail timeout or submitted) do NOT call this tool again - call get_task with that task id instead."
 parameters:
   - name: prompt
     type: string

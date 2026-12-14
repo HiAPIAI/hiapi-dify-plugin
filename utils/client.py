@@ -262,8 +262,10 @@ class HiAPIClient:
                     continue
                 raise HiAPIError(
                     f"{context} failed with no confirmed response"
-                    f" ({last_error}). The task may already exist; retrying with"
-                    f" Idempotency-Key {key} returns it instead of charging twice."
+                    f" ({last_error}). A task may already have been created. Do"
+                    " not resubmit blindly: open the HiAPI dashboard"
+                    " (https://hiapi.ai/en/dashboard) and check the recent"
+                    " tasks, or collect an existing task with get_task."
                 ) from exc
 
             if response.status_code == 409:

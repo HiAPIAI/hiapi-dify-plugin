@@ -560,6 +560,8 @@ def execute_generation(
     except TaskTimeoutError as exc:
         yield tool.create_text_message(
             f"{exc} The task was created {int(time.monotonic() - started)}s ago."
+            " Do not call this tool again (that would bill a second task): use"
+            " get_task with this task id."
         )
         yield tool.create_json_message(
             {

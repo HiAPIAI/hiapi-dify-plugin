@@ -8,7 +8,7 @@ description:
   human:
     en_US: "Generate a video with HiAPI media models (Seedance, Kling, Veo, Wan, MiniMax, HappyHorse, Hailuo, ...). Returns the video file, its URL and the HiAPI task id."
     zh_Hans: "用 HiAPI 媒体模型（Seedance、Kling、Veo、Wan、MiniMax、HappyHorse、Hailuo 等）生成视频。返回视频文件、URL 与 HiAPI 任务号。"
-  llm: "Generate a video from a text prompt (optionally from a reference image) with HiAPI (a unified asynchronous API for Seedance, Kling, Veo, Wan, MiniMax, PixVerse and 100+ other video models). Returns the video file, its URL and the HiAPI task id."
+  llm: "Generate a video from a text prompt (optionally from a reference image) with HiAPI (a unified asynchronous API for Seedance, Kling, Veo, Wan, MiniMax, PixVerse and 100+ other video models). Returns the video file, its URL and the HiAPI task id. Video takes minutes and every call costs money: if the answer contains a task id (status_detail timeout or submitted) do NOT call this tool again - call get_task with that task id instead."
 parameters:
   - name: prompt
     type: string

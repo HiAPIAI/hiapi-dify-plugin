@@ -205,8 +205,10 @@ def test_ambiguous_submit_failure_warns_about_billing():
     with pytest.raises(HiAPIError) as info:
         client.create_task("m", {"prompt": "x"})
     message = str(info.value)
-    assert "Idempotency-Key" in message
-    assert "charg" in message
+    # It must not tell the user/LLM to simply retry: the task may already exist.
+    assert "Do not resubmit blindly" in message
+    assert "get_task" in message
+    assert "Idempotency-Key" not in message
 
 
 def test_oversized_file_is_not_buffered():
@@ -420,3 +422,4 @@ def test_parse_helpers_explain_bad_input():
         parse_json_object("{not json")
     with pytest.raises(ValueError, match="JSON object"):
         parse_json_object("[1,2]")
+
