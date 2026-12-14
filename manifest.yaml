@@ -1,0 +1,53 @@
+version: 0.1.2
+type: plugin
+author: hiapi
+name: hiapi
+label:
+  en_US: HiAPI
+  zh_Hans: HiAPI
+  ja_JP: HiAPI
+  pt_BR: HiAPI
+description:
+  en_US: Generate images, videos and audio with 290+ HiAPI media models (FLUX, GPT Image, Nano Banana, Seedream, Seedance, Kling, Veo, Qwen TTS and more) through one asynchronous task API.
+  zh_Hans: 用一个异步任务 API 生成图片、视频和音频，覆盖 290+ HiAPI 媒体模型（FLUX、GPT Image、Nano Banana、Seedream、Seedance、Kling、Veo、Qwen TTS 等）。
+  ja_JP: FLUX、GPT Image、Nano Banana、Seedream、Seedance、Kling、Veo、Qwen TTS など 290+ の HiAPI メディアモデルで、画像・動画・音声を 1 つの非同期タスク API から生成します。
+  pt_BR: Gere imagens, vídeos e áudio com mais de 290 modelos de mídia HiAPI (FLUX, GPT Image, Nano Banana, Seedream, Seedance, Kling, Veo, Qwen TTS e outros) através de uma única API de tarefas assíncronas.
+icon: icon.svg
+icon_dark: icon-dark.svg
+resource:
+  memory: 268435456
+  # The plugin only exposes tools and never calls back into the workspace, so no
+  # extra permission is requested (same shape as other published tool plugins).
+  permission: {}
+network:
+  domains:
+    - api.hiapi.sh
+    - hiapi.ai
+    - temp.hiapi.sh
+    - persistent.hiapi.sh
+plugins:
+  tools:
+    - provider/hiapi.yaml
+meta:
+  version: 0.1.2
+  arch:
+    - amd64
+    - arm64
+  runner:
+    language: python
+    version: "3.12"
+    entrypoint: main
+  minimum_dify_version: "1.0.0"
+created_at: 2026-12-14T07:00:00.000000000Z
+privacy: PRIVACY.md
+repo: https://github.com/HiAPIAI/hiapi-dify-plugin
+contact: support@hiapi.ai
+verified: false
+# Allowed tags are a fixed enum in dify-plugin-daemon
+# (pkg/entities/manifest_entities/tags.go). It has no "audio" constant yet - the
+# CLI rejects the package with a plugin_tag validation error - so audio models
+# are labelled "videos" + "productivity" until upstream adds it.
+tags:
+  - image
+  - videos
+  - productivity

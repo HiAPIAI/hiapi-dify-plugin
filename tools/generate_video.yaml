@@ -1,0 +1,143 @@
+identity:
+  name: generate_video
+  author: hiapi
+  label:
+    en_US: "Generate Video"
+    zh_Hans: "生成视频"
+description:
+  human:
+    en_US: "Generate a video with HiAPI media models (Seedance, Kling, Veo, Wan, MiniMax, HappyHorse, Hailuo, ...). Returns the video file, its URL and the HiAPI task id."
+    zh_Hans: "用 HiAPI 媒体模型（Seedance、Kling、Veo、Wan、MiniMax、HappyHorse、Hailuo 等）生成视频。返回视频文件、URL 与 HiAPI 任务号。"
+  llm: "Generate a video from a text prompt (optionally from a reference image) with HiAPI (a unified asynchronous API for Seedance, Kling, Veo, Wan, MiniMax, PixVerse and 100+ other video models). Returns the video file, its URL and the HiAPI task id. Video takes minutes and every call costs money: if the answer contains a task id (status_detail timeout or submitted) do NOT call this tool again - call get_task with that task id instead."
+parameters:
+  - name: prompt
+    type: string
+    required: true
+    label:
+      en_US: "Prompt"
+      zh_Hans: "提示词"
+    human_description:
+      en_US: "Describe the video to generate."
+      zh_Hans: "描述要生成的视频。"
+    llm_description: "Text description of the video to generate. Be specific: subject, style, lighting, composition."
+    form: llm
+  - name: model
+    type: select
+    required: false
+    default: "seedance-2.0-mini"
+    options:
+      - value: "seedance-2.0-mini"
+        label:
+          en_US: "Seedance 2.0 Mini"
+          zh_Hans: "Seedance 2.0 Mini（最便宜）"
+      - value: "seedance-2.0"
+        label:
+          en_US: "Seedance 2.0"
+          zh_Hans: "Seedance 2.0"
+      - value: "seedance-2.5/text-to-video"
+        label:
+          en_US: "Seedance 2.5 · text-to-video"
+          zh_Hans: "Seedance 2.5 · 文生视频"
+      - value: "kling-3.0-omni/text-to-video"
+        label:
+          en_US: "Kling 3.0 Omni · text-to-video"
+          zh_Hans: "Kling 3.0 Omni · 文生视频"
+      - value: "veo-3.1-fast/image-to-video"
+        label:
+          en_US: "Veo 3.1 Fast · image-to-video"
+          zh_Hans: "Veo 3.1 Fast · 图生视频"
+      - value: "veo-3.1/text-to-video"
+        label:
+          en_US: "Veo 3.1 · text-to-video"
+          zh_Hans: "Veo 3.1 · 文生视频"
+      - value: "wan2.7-video/text-to-video"
+        label:
+          en_US: "Wan 2.7 Video · text-to-video"
+          zh_Hans: "Wan 2.7 Video · 文生视频"
+      - value: "minimax-h3-lite/text-to-video"
+        label:
+          en_US: "MiniMax H3 Lite · text-to-video"
+          zh_Hans: "MiniMax H3 Lite · 文生视频"
+      - value: "happyhorse-1.1/text-to-video"
+        label:
+          en_US: "HappyHorse 1.1 · text-to-video"
+          zh_Hans: "HappyHorse 1.1 · 文生视频"
+      - value: "grok-imagine-1.5/image-to-video"
+        label:
+          en_US: "Grok Imagine 1.5 · image-to-video"
+          zh_Hans: "Grok Imagine 1.5 · 图生视频"
+      - value: "hailuo-2.3/text-to-video"
+        label:
+          en_US: "Hailuo 2.3 · text-to-video"
+          zh_Hans: "Hailuo 2.3 · 文生视频"
+      - value: "pixverse-v6/text-to-video"
+        label:
+          en_US: "PixVerse V6 · text-to-video"
+          zh_Hans: "PixVerse V6 · 文生视频"
+    label:
+      en_US: "Model"
+      zh_Hans: "模型"
+    human_description:
+      en_US: "Common models. For anything else use 'Custom model id'."
+      zh_Hans: "常用模型。其他模型请用「自定义模型 ID」。"
+    llm_description: "HiAPI video model id. Pick the closest match from the list; for any other model (see https://hiapi.ai/models) use the 'Custom model id' parameter instead."
+    form: llm
+  - name: model_id
+    type: string
+    required: false
+    label:
+      en_US: "Custom model id"
+      zh_Hans: "自定义模型 ID"
+    human_description:
+      en_US: "Overrides Model. Any online task model id from https://hiapi.ai/models."
+      zh_Hans: "覆盖「模型」选择。可填 https://hiapi.ai/models 上任意在线任务模型 id。"
+    llm_description: "Optional. An exact HiAPI model id that overrides the model dropdown, e.g. 'kling-3.0-omni/text-to-video'. Use it when the model is not in the dropdown."
+    form: llm
+  - name: image_urls
+    type: string
+    required: false
+    label:
+      en_US: "Image URLs (optional)"
+      zh_Hans: "参考图链接（可选）"
+    human_description:
+      en_US: "Comma or newline separated reference image URLs (publicly reachable). Needed for image-to-image / image-to-video models."
+      zh_Hans: "参考图 URL，逗号或换行分隔（需公网可访问）。图生图 / 图生视频模型必填。"
+    llm_description: "Optional reference image URL(s) for image-to-video. Separate several URLs with commas or newlines. Required by image-to-image / image-to-video models; leave empty for text-only generation."
+    form: llm
+  - name: extra_params
+    type: string
+    required: false
+    label:
+      en_US: "Extra parameters (JSON)"
+      zh_Hans: "额外参数（JSON）"
+    human_description:
+      en_US: "Model specific parameters as a JSON object, e.g. {\"resolution\": \"480p\", \"duration\": 5}. See the model page on hiapi.ai for the accepted fields."
+      zh_Hans: "模型专属参数，JSON 对象，例如 {\"resolution\": \"480p\", \"duration\": 5}（480p，5 秒）。字段见 hiapi.ai 模型文档。"
+    llm_description: "Optional JSON object merged into the model input, e.g. {\"resolution\": \"480p\", \"duration\": 5}. Keys override the ones the tool sets. Use it for any model specific option such as resolution, size, duration or voice."
+    form: llm
+  - name: wait
+    type: boolean
+    required: false
+    default: true
+    label:
+      en_US: "Wait for the result"
+      zh_Hans: "等待结果"
+    human_description:
+      en_US: "On: wait until the media is ready (a few seconds to several minutes). Off: return the task id immediately and use get_task later."
+      zh_Hans: "开启：等到文件生成完成（数秒到数分钟）。关闭：立即返回任务号，之后用 get_task 取结果。"
+    llm_description: "If true (default), wait for the generated file and return it. If false, return the task id immediately; call get_task later."
+    form: llm
+  - name: timeout_seconds
+    type: number
+    required: false
+    label:
+      en_US: "Max wait (seconds)"
+      zh_Hans: "最长等待（秒）"
+    human_description:
+      en_US: "How long to wait when 'Wait for the result' is on (default 540 s, capped at 540 s because Dify aborts a plugin call after 600 s). On timeout the task id is returned instead of an error."
+      zh_Hans: "「等待结果」开启时最多等多久（默认 540 秒；上限 540 秒，因为 Dify 单次插件调用 600 秒就会中断）。超时不报错，会返回任务号。"
+    llm_description: "Optional waiting budget in seconds. Default and maximum 540 (Dify aborts a plugin call after 600 s). On timeout the task id is returned instead of an error; call get_task later."
+    form: llm
+extra:
+  python:
+    source: tools/generate_video.py

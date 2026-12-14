@@ -1,0 +1,16 @@
+[project]
+name = "hiapi"
+version = "0.1.2"
+description = "HiAPI media generation tools for Dify (images, videos, audio)."
+requires-python = ">=3.12"
+dependencies = [
+    "dify-plugin>=0.9.0,<0.10.0",
+    "requests~=2.32",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100

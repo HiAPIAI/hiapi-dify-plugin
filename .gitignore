@@ -6,3 +6,7 @@ dist/
 .env
 *.difypkg
 .DS_Store
+.scratch/
+.pytest_cache/
+.ruff_cache/
+*egg-info/

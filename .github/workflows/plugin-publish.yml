@@ -1,0 +1,34 @@
+name: Package Dify Plugin
+
+# Builds the .difypkg on a release and uploads it as an artifact so a maintainer
+# can attach it to the release and open the marketplace PR by hand. This
+# workflow does NOT push to langgenius/dify-plugins and does not open a PR.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+env:
+  # Pinned: the CLI version must match the plugin daemon that will run the
+  # plugin (Dify 1.21 ships dify-plugin-daemon 0.6.17-local).
+  DIFY_PLUGIN_CLI_VERSION: "0.6.17"
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download dify-plugin CLI ${{ env.DIFY_PLUGIN_CLI_VERSION }}
+        run: |
+          curl -fsSL -o /usr/local/bin/dify-plugin \
+            "https://github.com/langgenius/dify-plugin-daemon/releases/download/${DIFY_PLUGIN_CLI_VERSION}/dify-plugin-linux-amd64"
+          chmod +x /usr/local/bin/dify-plugin
+          dify-plugin version
+      - name: Package plugin
+        run: |
+          VERSION=$(grep '^version:' manifest.yaml | awk '{print $2}')
+          dify-plugin plugin package . -o "hiapi-${VERSION}.difypkg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dify-plugin-package
+          path: "*.difypkg"

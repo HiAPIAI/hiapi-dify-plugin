@@ -1,0 +1,65 @@
+identity:
+  author: "hiapi"
+  name: "hiapi"
+  label:
+    en_US: "HiAPI"
+    zh_Hans: "HiAPI"
+    ja_JP: "HiAPI"
+    pt_BR: "HiAPI"
+  description:
+    en_US: "Generate images, videos and audio with 290+ HiAPI media models through one asynchronous task API. Pay per generation at HiAPI prices."
+    zh_Hans: "用一个异步任务 API 生成图片、视频和音频，覆盖 290+ HiAPI 媒体模型。按 HiAPI 官网价格按次扣费。"
+    ja_JP: "290+ の HiAPI メディアモデルで画像・動画・音声を 1 つの非同期タスク API から生成します。HiAPI の料金で従量課金されます。"
+    pt_BR: "Gere imagens, vídeos e áudio com mais de 290 modelos de mídia HiAPI através de uma única API de tarefas assíncronas. Pague por geração com os preços da HiAPI."
+  icon: "icon.svg"
+  tags:
+    - image
+    - videos
+    - productivity
+credentials_for_provider:
+  hiapi_api_key:
+    type: secret-input
+    required: true
+    label:
+      en_US: HiAPI API Key
+      zh_Hans: HiAPI API Key
+      ja_JP: HiAPI API キー
+      pt_BR: Chave de API HiAPI
+    placeholder:
+      en_US: Paste your HiAPI API key
+      zh_Hans: 粘贴你的 HiAPI API Key
+      ja_JP: HiAPI API キーを貼り付けてください
+      pt_BR: Cole sua chave de API HiAPI
+    help:
+      en_US: Create an API key in the HiAPI dashboard. The key is only stored by Dify as provider credentials and is sent to api.hiapi.sh over HTTPS.
+      zh_Hans: 在 HiAPI 控制台创建 API Key。密钥只保存在 Dify 的凭据里，通过 HTTPS 发送给 api.hiapi.sh。
+      ja_JP: HiAPI ダッシュボードで API キーを作成します。キーは Dify の認証情報としてのみ保存され、HTTPS で api.hiapi.sh に送信されます。
+      pt_BR: Crie uma chave de API no painel HiAPI. A chave fica salva apenas nas credenciais do Dify e é enviada para api.hiapi.sh por HTTPS.
+    url: https://hiapi.ai/en/dashboard/api-keys
+  base_url:
+    type: text-input
+    required: false
+    default: https://api.hiapi.sh
+    label:
+      en_US: API base URL
+      zh_Hans: API 基础地址
+      ja_JP: API ベース URL
+      pt_BR: URL base da API
+    placeholder:
+      en_US: https://api.hiapi.sh
+      zh_Hans: https://api.hiapi.sh
+      ja_JP: https://api.hiapi.sh
+      pt_BR: https://api.hiapi.sh
+    help:
+      en_US: Leave the default unless HiAPI support asked you to use another endpoint.
+      zh_Hans: 保持默认即可，除非 HiAPI 支持要求你使用其他地址。
+      ja_JP: HiAPI サポートから別のエンドポイントを指定されていない限り、既定値のままにしてください。
+      pt_BR: Mantenha o padrão, a menos que o suporte da HiAPI peça outro endpoint.
+tools:
+  - tools/generate_image.yaml
+  - tools/generate_video.yaml
+  - tools/generate_audio.yaml
+  - tools/get_task.yaml
+extra:
+  python:
+    source: provider/hiapi.py

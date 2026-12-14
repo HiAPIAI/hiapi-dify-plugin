@@ -1,0 +1,49 @@
+identity:
+  name: get_task
+  author: hiapi
+  label:
+    en_US: "Get Task Result"
+    zh_Hans: "查询任务结果"
+description:
+  human:
+    en_US: "Look up a HiAPI task by id: current status, and the result URLs/files once it succeeded."
+    zh_Hans: "按任务号查询 HiAPI 任务：当前状态，以及成功后的结果链接 / 文件。"
+  llm: "Look up a HiAPI media task by its task id. Returns the status (queued, handling, archiving, success, fail) and, when the task succeeded, the generated file(s) and their URLs. Use it after a generate_* tool returned a task id instead of a file."
+parameters:
+  - name: task_id
+    type: string
+    required: true
+    label:
+      en_US: "Task id"
+      zh_Hans: "任务号"
+    human_description:
+      en_US: "The task id returned by another HiAPI tool, e.g. tk-hiapi-01M9..."
+      zh_Hans: "其他 HiAPI 工具返回的任务号，例如 tk-hiapi-01M9..."
+    llm_description: "The HiAPI task id (for example tk-hiapi-01M9SM1CCQTX7DJ2RXTJ416RYD) returned when a generation was created."
+    form: llm
+  - name: wait
+    type: boolean
+    required: false
+    default: false
+    label:
+      en_US: "Wait for the result"
+      zh_Hans: "等待结果"
+    human_description:
+      en_US: "On: keep polling until the task finishes. Off: report the current status only."
+      zh_Hans: "开启：持续轮询直到任务结束。关闭：只报当前状态。"
+    llm_description: "If true, keep polling until the task finishes or the waiting budget runs out. Defaults to false (report the current status only)."
+    form: llm
+  - name: timeout_seconds
+    type: number
+    required: false
+    label:
+      en_US: "Max wait (seconds)"
+      zh_Hans: "最长等待（秒）"
+    human_description:
+      en_US: "How long to keep polling when 'Wait for the result' is on (default 540 s, hard maximum 540 s because Dify aborts a plugin call after 600 s)."
+      zh_Hans: "「等待结果」开启时最多轮询多久（默认 540 秒，上限也是 540 秒，因为 Dify 单次插件调用 600 秒就会中断）。"
+    llm_description: "Optional waiting budget in seconds when wait=true. Default and maximum 540 (Dify aborts a plugin call after 600 s). When it runs out the task id is returned instead of an error - call get_task again with it later, do not resubmit."
+    form: llm
+extra:
+  python:
+    source: tools/get_task.py
