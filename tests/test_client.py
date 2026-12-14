@@ -423,3 +423,12 @@ def test_parse_helpers_explain_bad_input():
     with pytest.raises(ValueError, match="JSON object"):
         parse_json_object("[1,2]")
 
+
+
+def test_exhausted_5xx_also_warns_about_a_possible_task():
+    client, _ = client_with(*[FakeResponse(504, {"code": 504, "message": "gateway"})] * 3)
+    with pytest.raises(HiAPIError) as info:
+        client.create_task("m", {"prompt": "x"})
+    message = str(info.value)
+    assert "HTTP 504" in message
+    assert "Do not resubmit blindly" in message

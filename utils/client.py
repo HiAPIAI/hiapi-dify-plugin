@@ -294,6 +294,15 @@ class HiAPIClient:
                     attempt += 1
                     time.sleep(RETRY_BASE_DELAY * attempt)
                     continue
+                # A gateway 5xx after retries is as ambiguous as a dropped
+                # connection: the task may exist, so warn before a resubmit.
+                raise HiAPIError(
+                    f"{context} failed: {last_error} after {attempt + 1}"
+                    f" attempts. A task may already have been created. Do not"
+                    " resubmit blindly: check the recent tasks on the HiAPI"
+                    " dashboard (https://hiapi.ai/en/dashboard), or collect an"
+                    " existing task with get_task."
+                )
 
             data = self._unwrap(response, context)
             task_id = (data or {}).get("taskId") or (data or {}).get("task_id")
