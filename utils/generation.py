@@ -34,11 +34,16 @@ from utils.client import (
 from utils.models_catalog import ModelsCatalog, get_catalog
 
 # Waiting budgets (seconds) before the tool hands the task id back to the user.
-DEFAULT_WAIT_SECONDS = {"image": 600, "video": 1800, "audio": 600}
+# Dify aborts a plugin call after PLUGIN_DAEMON_TIMEOUT (600 s by default), so a
+# tool must answer inside that window; anything longer is collected with
+# get_task instead of being waited on.
+DEFAULT_WAIT_SECONDS = {"image": 540, "video": 540, "audio": 300, "task": 540}
+DEFAULT_MAX_WAIT_SECONDS = 540
 TIMEOUT_ENV = {
     "image": "HIAPI_IMAGE_TIMEOUT_SECONDS",
     "video": "HIAPI_VIDEO_TIMEOUT_SECONDS",
     "audio": "HIAPI_AUDIO_TIMEOUT_SECONDS",
+    "task": "HIAPI_TASK_TIMEOUT_SECONDS",
 }
 
 # Tool parameter that carries the prompt text for each category.
@@ -147,23 +152,33 @@ def parse_json_object(raw: Any, field: str = "extra_params") -> dict[str, Any]:
     return parsed
 
 
+def max_wait_seconds() -> float:
+    """Upper bound for a single tool call (Dify's plugin timeout is 600 s)."""
+    return env_float("HIAPI_MAX_WAIT_SECONDS", DEFAULT_MAX_WAIT_SECONDS)
+
+
 def resolve_timeout(
     category: str, params: dict[str, Any], default: float | None = None
 ) -> float:
-    """Per-call waiting budget, overridable by env vars for hosts/deployments."""
+    """Per-call waiting budget, clamped so Dify does not abort the call first."""
+    value = None
     raw = params.get("timeout_seconds")
     if raw not in (None, ""):
         try:
-            value = float(raw)
-            if value > 0:
-                return value
+            candidate = float(raw)
+            if candidate > 0:
+                value = candidate
         except (TypeError, ValueError):
-            pass
-    if default is not None:
-        return default
-    return env_float(
-        TIMEOUT_ENV.get(category, ""), DEFAULT_WAIT_SECONDS.get(category, 600)
-    )
+            value = None
+    if value is None:
+        if default is not None:
+            value = default
+        else:
+            value = env_float(
+                TIMEOUT_ENV.get(category, ""),
+                DEFAULT_WAIT_SECONDS.get(category, DEFAULT_MAX_WAIT_SECONDS),
+            )
+    return min(value, max_wait_seconds())
 
 
 # ---------------------------------------------------------------- model schema

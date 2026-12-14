@@ -1,0 +1,28 @@
+name: Publish Dify Plugin
+
+# Packages the .difypkg and opens a PR against langgenius/dify-plugins so the
+# plugin shows up on the Dify Marketplace. Requires the repository secret
+# MARKETPLACE_PR_TOKEN (a token allowed to fork/push langgenius/dify-plugins).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download dify-plugin CLI
+        run: |
+          curl -L -o /usr/local/bin/dify-plugin \
+            https://github.com/langgenius/dify-plugin-daemon/releases/latest/download/dify-plugin-linux-amd64
+          chmod +x /usr/local/bin/dify-plugin
+      - name: Package plugin
+        run: |
+          VERSION=$(grep '^version:' manifest.yaml | awk '{print $2}')
+          dify-plugin plugin package . -o "hiapi-${VERSION}.difypkg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dify-plugin-package
+          path: "*.difypkg"

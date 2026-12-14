@@ -1,4 +1,4 @@
-version: 0.1.0
+version: 0.1.1
 type: plugin
 author: hiapi
 name: hiapi
@@ -29,7 +29,7 @@ plugins:
   tools:
     - provider/hiapi.yaml
 meta:
-  version: 0.1.0
+  version: 0.1.1
   arch:
     - amd64
     - arm64

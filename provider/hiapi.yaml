@@ -15,7 +15,7 @@ identity:
   tags:
     - image
     - videos
-    - audio
+    - productivity
 credentials_for_provider:
   hiapi_api_key:
     type: secret-input

@@ -175,3 +175,16 @@ def test_get_task_reports_running_status(catalog, transport):
     payload = tool.messages[-1][1]
     assert payload["status"] == "handling"
     assert payload["status_detail"] == "running"
+
+
+def test_wait_budget_stays_below_difys_plugin_timeout(monkeypatch):
+    """Dify aborts a plugin call after 600 s, so a tool must answer sooner."""
+    monkeypatch.delenv("HIAPI_MAX_WAIT_SECONDS", raising=False)
+    assert generation.resolve_timeout("image", {}) <= 540
+    assert generation.resolve_timeout("video", {}) <= 540
+    assert generation.resolve_timeout("task", {}) <= 540
+    # An explicit request is clamped too, unless the deployment raises the cap.
+    assert generation.resolve_timeout("video", {"timeout_seconds": 1800}) == 540
+    monkeypatch.setenv("HIAPI_MAX_WAIT_SECONDS", "1500")
+    assert generation.resolve_timeout("video", {"timeout_seconds": 1800}) == 1500
+    assert generation.resolve_timeout("image", {"timeout_seconds": 120}) == 120

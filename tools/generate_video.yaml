@@ -134,9 +134,9 @@ parameters:
       en_US: "Max wait (seconds)"
       zh_Hans: "最长等待（秒）"
     human_description:
-      en_US: "How long to wait when 'Wait for the result' is on. On timeout the task id is returned instead of an error."
-      zh_Hans: "「等待结果」开启时最多等多久。超时不报错，会返回任务号。"
-    llm_description: "Optional waiting budget in seconds (default 600 for image/audio, 1800 for video). On timeout the task id is returned instead of an error."
+      en_US: "How long to wait when 'Wait for the result' is on (default 540 s, capped at 540 s because Dify aborts a plugin call after 600 s). On timeout the task id is returned instead of an error."
+      zh_Hans: "「等待结果」开启时最多等多久（默认 540 秒；上限 540 秒，因为 Dify 单次插件调用 600 秒就会中断）。超时不报错，会返回任务号。"
+    llm_description: "Optional waiting budget in seconds. Default and maximum 540 (Dify aborts a plugin call after 600 s). On timeout the task id is returned instead of an error; call get_task later."
     form: llm
 extra:
   python:

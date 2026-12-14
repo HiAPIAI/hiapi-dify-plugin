@@ -1,6 +1,6 @@
 [project]
 name = "hiapi"
-version = "0.1.0"
+version = "0.1.1"
 description = "HiAPI media generation tools for Dify (images, videos, audio)."
 requires-python = ">=3.11"
 dependencies = [
